@@ -1,0 +1,79 @@
+
+name: AR WiFi OpenWrt Builder
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd build-essential
+
+      - name: Download OpenWrt ImageBuilder
+        run: |
+          wget https://downloads.openwrt.org/releases/25.12.6/targets/ramips/mt7621/openwrt-imagebuilder-25.12.6-ramips-mt7621.Linux-x86_64.tar.zst
+          tar --use-compress-program=unzstd -xf openwrt-imagebuilder-25.12.6-ramips-mt7621.Linux-x86_64.tar.zst
+          mv openwrt-imagebuilder-25.12.6-ramips-mt7621.Linux-x86_64 imagebuilder
+
+      - name: Create AR WiFi page
+        run: |
+          mkdir -p imagebuilder/files/www/arwifi
+          cat > imagebuilder/files/www/arwifi/index.html <<'HTML'
+          <!DOCTYPE html>
+          <html lang="bn">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>AR WiFi Dashboard</title>
+          <style>
+          body{font-family:Arial;background:#eef2f7;margin:0;color:#172b4d}
+          header{background:#172b4d;color:white;padding:22px;font-size:24px}
+          main{padding:18px}
+          .card{background:white;padding:20px;margin:12px 0;border-radius:12px;box-shadow:0 2px 8px #ccd}
+          h2{color:#0875df}
+          </style>
+          </head>
+          <body>
+          <header>📶 AR WiFi Dashboard</header>
+          <main>
+          <div class="card">
+          <h2>স্বাগতম</h2>
+          <p>আপনার AR WiFi রাউটার ড্যাশবোর্ড</p>
+          </div>
+          <div class="card">
+          <h2>OpenWrt</h2>
+          <p>Xiaomi Mi Router 4A Gigabit Edition</p>
+          <p>Firmware: 25.12.6</p>
+          </div>
+          <div class="card">
+          <h2>OpenNDS Voucher</h2>
+          <p>ভাউচার পরিচালনা ও গ্রাহক ব্যবস্থাপনা পরবর্তী সংস্করণে যুক্ত হবে।</p>
+          </div>
+          </main>
+          </body>
+          </html>
+          HTML
+
+      - name: Build firmware
+        run: |
+          cd imagebuilder
+          make image \
+            PROFILE="xiaomi_mi-router-4a-gigabit" \
+            PACKAGES="luci luci-ssl opennds dnsmasq-full wpad-basic-mbedtls" \
+            FILES="files"
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: AR-WIFI-R4A-Firmware
+          path: imagebuilder/bin/targets/ramips/mt7621/*xiaomi_mi-router-4a-gigabit-squashfs-sysupgrade.bin
+          if-no-files-found: error
+          retention-days: 7
